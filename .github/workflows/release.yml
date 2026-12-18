@@ -112,7 +112,5 @@ jobs:
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
           name: Muzo Data ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
-          files: |
-            dist/muzo-data.mochyymodule.zip
-            dist/muzo-data.mochypck
+          files: dist/muzo-data.mochypck
           generate_release_notes: true
