@@ -11,7 +11,6 @@ import com.mochyy.mochymusic.module.ModuleFeature
 import com.mochyy.mochymusic.module.ModuleField
 import com.mochyy.mochymusic.module.ModuleFields
 import com.mochyy.mochymusic.module.ModuleHost
-import com.mochyy.mochymusic.module.ModuleIdentity
 import com.mochyy.mochymusic.module.ModuleInfo
 import com.mochyy.mochymusic.module.ResolveResult
 import com.mochyy.mochymusic.module.SourceModule
@@ -45,7 +44,7 @@ import java.util.concurrent.ConcurrentHashMap
  *   and quality-setting changes cost 0 extra credits.
  * - Uncached tracks are queued via /api/v1/stream/add (0 credits, no key) when auto_ingest is enabled.
  */
-class MuzoDataModule : SourceModule, ModuleFields, ModuleIdentity {
+class MuzoDataModule : SourceModule, ModuleFields {
 
     override val info = ModuleInfo(
         id = ID,
@@ -58,8 +57,6 @@ class MuzoDataModule : SourceModule, ModuleFields, ModuleIdentity {
     )
 
     override val adds: Set<ModuleFeature> = setOf(ModuleFeature.AudioSource)
-    override val category: String = "sources"
-    override val flairs: List<String> = listOf("lossless", "hi-res")
 
     override val fields: List<ModuleField> = listOf(
         ModuleField(
