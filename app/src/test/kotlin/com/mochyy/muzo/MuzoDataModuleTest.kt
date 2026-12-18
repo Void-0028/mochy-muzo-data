@@ -90,9 +90,16 @@ class MuzoDataModuleTest {
 
     @Test
     fun `direct videoId skips search and caches stream across quality switches`() = runTest {
+        var streamApiCalls = 0
         val host = FakeHost { req ->
-            assertTrue(req.url.contains("/api/v1/stream?id=R-hYM3BqTbA"))
-            HttpResponse(200, fullStreamJson.toByteArray())
+            when {
+                req.url.contains("/api/v1/stream?id=R-hYM3BqTbA") -> {
+                    streamApiCalls++
+                    HttpResponse(200, fullStreamJson.toByteArray())
+                }
+                req.url.contains("/muzo/cnd/") -> HttpResponse(206, ByteArray(1))
+                else -> HttpResponse(404, ByteArray(0))
+            }
         }
         val module = MuzoDataModule().apply {
             attach(host)
@@ -106,7 +113,7 @@ class MuzoDataModuleTest {
         val first = module.resolve(track, emptyMap()) as ResolveResult.Found
         assertEquals("FLAC", first.stream.codec)
         assertEquals("Bearer muzo_live_test", first.stream.headers["Authorization"])
-        assertEquals(1, host.requests.size)
+        assertEquals(1, streamApiCalls)
 
         // Switch quality to AAC first -> served from cache with 0 extra credits!
         module.onFields(mapOf(
@@ -115,7 +122,7 @@ class MuzoDataModuleTest {
         ))
         val second = module.resolve(track, emptyMap()) as ResolveResult.Found
         assertEquals("AAC", second.stream.codec)
-        assertEquals(1, host.requests.size)
+        assertEquals(1, streamApiCalls)
     }
 
     @Test
