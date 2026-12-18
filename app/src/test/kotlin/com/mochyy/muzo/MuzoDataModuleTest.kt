@@ -120,7 +120,10 @@ class MuzoDataModuleTest {
 
     @Test
     fun `fallback setting controls whether unavailable lossless falls back to aac`() = runTest {
-        val host = FakeHost { HttpResponse(200, aacOnlyStreamJson.toByteArray()) }
+        val host = FakeHost { req ->
+            if (req.url.contains("/muzo/cnd/")) HttpResponse(206, ByteArray(1))
+            else HttpResponse(200, aacOnlyStreamJson.toByteArray())
+        }
         val module = MuzoDataModule().apply {
             attach(host)
             onFields(mapOf(
@@ -177,6 +180,7 @@ class MuzoDataModuleTest {
             when {
                 req.url.contains("/api/v1/ytm/search") -> HttpResponse(200, searchJson.toByteArray())
                 req.url.contains("/api/v1/stream?id=74qn0eJSjpA") -> HttpResponse(200, fullStreamJson.toByteArray())
+                req.url.contains("/muzo/cnd/") -> HttpResponse(206, ByteArray(1))
                 else -> HttpResponse(404, ByteArray(0))
             }
         }
