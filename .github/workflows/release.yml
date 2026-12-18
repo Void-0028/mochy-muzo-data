@@ -74,7 +74,31 @@ jobs:
           "$PACK_BIN" compile --spec pack/pack.json --apk "$APK_PATH" --out dist/muzo-data.mochypck
           "$PACK_BIN" inspect dist/muzo-data.mochypck
           "$PACK_BIN" verify dist/muzo-data.mochypck
-          (cd dist && zip -q muzo-data.mochypck.zip muzo-data.mochypck)
+
+          mkdir -p dist/zip_stage
+          cp "$APK_PATH" dist/zip_stage/module.apk
+          cp pack/assets/icon.png dist/zip_stage/icon.png
+          cat > dist/zip_stage/manifest.json << 'MANIFEST'
+          {
+            "id": "muzo_data",
+            "name": "Muzo Data",
+            "version": "1.0.1",
+            "description": "True lossless FLAC & AAC streaming via data.kouzu.in with minimal credit usage",
+            "author": "Void-0028",
+            "icon": "icon.png",
+            "resources": ["search", "stream"],
+            "domains": [
+              "data.kouzu.in",
+              "calm-bread-1e03.muzom4andlossless.workers.dev",
+              "odd-frog-5512.antig9469.workers.dev",
+              "solitary-sunset-f70c.beifweuhdinwocejwmecinmc.workers.dev",
+              "velamhere-img.hf.space",
+              "broken-sunset-356a.veltrix620.workers.dev"
+            ],
+            "code": "module.apk"
+          }
+          MANIFEST
+          (cd dist/zip_stage && zip -q -r ../muzo-data.mochyymodule.zip manifest.json module.apk icon.png)
 
           mkdir -p dist/zip_stage
           cp "$APK_PATH" dist/zip_stage/module.apk
@@ -105,7 +129,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: muzo-data-mochypck
-          path: dist/muzo-data.mochypck.zip
+          path: |
+            dist/muzo-data.mochypck
+            dist/muzo-data.mochyymodule.zip
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -113,5 +139,7 @@ jobs:
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.1' }}
           name: Muzo Data ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.1' }}
-          files: dist/muzo-data.mochypck.zip
+          files: |
+            dist/muzo-data.mochypck
+            dist/muzo-data.mochyymodule.zip
           generate_release_notes: true
