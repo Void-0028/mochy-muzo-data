@@ -119,13 +119,13 @@ class MuzoDataModule : SourceModule, ModuleFields {
 
     private val searchCache = Collections.synchronizedMap(
         object : LinkedHashMap<String, CachedSearch>(128, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedSearch>?) = size > 256
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedSearch>?) = size > 250
         }
     )
 
     private val streamCache = Collections.synchronizedMap(
         object : LinkedHashMap<String, CachedStream>(128, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedStream>?) = size > 256
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedStream>?) = size > 250
         }
     )
 
@@ -257,7 +257,7 @@ class MuzoDataModule : SourceModule, ModuleFields {
                     }
                 }
                 is StreamFetch.Success -> {
-                    val selected = pickQuality(streamFetch.payload, config)
+                    val selected = pickQuality(streamFetch.payload, config, key)
                     if (selected != null) {
                         val matched = MatchedTrack(
                             id = videoId,
@@ -446,38 +446,64 @@ class MuzoDataModule : SourceModule, ModuleFields {
         val losslessAvail = avail?.bool("lossless") ?: false
         val m4aAvail = avail?.bool("m4a") ?: false
 
-        val losslessUrls = root.stringList("losslessUrls")
-        val losslessUrl = losslessUrls.firstOrNull() ?: root.str("losslessUrl")
-        val m4aUrls = root.stringList("m4aUrls")
-        val m4aUrl = m4aUrls.firstOrNull() ?: root.str("m4aUrl")
+        val losslessUrls = root.stringList("losslessUrls").ifEmpty {
+            listOfNotNull(root.str("losslessUrl")?.takeIf { it.isNotBlank() })
+        }
+        val m4aUrls = root.stringList("m4aUrls").ifEmpty {
+            listOfNotNull(root.str("m4aUrl")?.takeIf { it.isNotBlank() })
+        }
 
         return StreamPayload(
             id = root.str("id").orEmpty(),
             name = root.str("name"),
             artist = root.str("artist"),
-            losslessAvailable = losslessAvail || !losslessUrl.isNullOrBlank(),
-            m4aAvailable = m4aAvail || !m4aUrl.isNullOrBlank(),
-            losslessUrl = losslessUrl,
-            m4aUrl = m4aUrl,
+            losslessAvailable = losslessAvail || losslessUrls.isNotEmpty(),
+            m4aAvailable = m4aAvail || m4aUrls.isNotEmpty(),
+            losslessUrls = losslessUrls,
+            m4aUrls = m4aUrls,
         )
     }
 
-    internal fun pickQuality(payload: StreamPayload, config: QualityConfig): SelectedStream? {
+    internal fun pickQuality(payload: StreamPayload, config: QualityConfig, key: String): SelectedStream? {
         val order = buildQualityOrder(config)
         for (q in order) {
             when (q) {
                 QualityKind.LOSSLESS -> {
-                    val url = payload.losslessUrl?.takeIf { it.isNotBlank() }
-                    if (payload.losslessAvailable && url != null) {
-                        return SelectedStream(url = url, codec = "FLAC", qualityLabel = "Lossless FLAC")
+                    if (payload.losslessAvailable && payload.losslessUrls.isNotEmpty()) {
+                        val workingUrl = probePlayableUrl(payload.losslessUrls, key)
+                        if (workingUrl != null) {
+                            return SelectedStream(url = workingUrl, codec = "FLAC", qualityLabel = "Lossless FLAC")
+                        }
                     }
                 }
                 QualityKind.AAC -> {
-                    val url = payload.m4aUrl?.takeIf { it.isNotBlank() }
-                    if (payload.m4aAvailable && url != null) {
-                        return SelectedStream(url = url, codec = "AAC", qualityLabel = "AAC M4A")
+                    if (payload.m4aAvailable && payload.m4aUrls.isNotEmpty()) {
+                        val workingUrl = probePlayableUrl(payload.m4aUrls, key)
+                        if (workingUrl != null) {
+                            return SelectedStream(url = workingUrl, codec = "AAC", qualityLabel = "AAC M4A")
+                        }
                     }
                 }
+            }
+        }
+        return null
+    }
+
+    private fun probePlayableUrl(urls: List<String>, key: String): String? {
+        for (url in urls) {
+            val res = runCatching {
+                host.http(
+                    HttpRequest(
+                        url = url,
+                        headers = mapOf(
+                            "Authorization" to "Bearer $key",
+                            "Range" to "bytes=0-0",
+                        ),
+                    )
+                )
+            }.getOrNull()
+            if (res != null && (res.code == 200 || res.code == 206)) {
+                return url
             }
         }
         return null
@@ -583,8 +609,8 @@ class MuzoDataModule : SourceModule, ModuleFields {
         val artist: String?,
         val losslessAvailable: Boolean,
         val m4aAvailable: Boolean,
-        val losslessUrl: String?,
-        val m4aUrl: String?,
+        val losslessUrls: List<String>,
+        val m4aUrls: List<String>,
     )
 
     internal data class SelectedStream(
@@ -616,8 +642,8 @@ class MuzoDataModule : SourceModule, ModuleFields {
         const val ORDER_AAC_FIRST = "aac_first"
 
         private const val STORAGE_ACCOUNT_STATUS = "muzo_account_status"
-        private const val SEARCH_TTL_MS = 30 * 60 * 1000L
-        private const val STREAM_TTL_MS = 2 * 60 * 60 * 1000L
+        private const val SEARCH_TTL_MS = 3 * 60 * 60 * 1000L
+        private const val STREAM_TTL_MS = 3 * 60 * 60 * 1000L
         private const val MISS_TTL_MS = 10 * 60 * 1000L
 
         private val YT_ID_REGEX = Regex("^[A-Za-z0-9_-]{11}$")
