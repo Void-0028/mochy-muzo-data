@@ -137,7 +137,15 @@ class MuzoDataModule : SourceModule, ModuleFields {
     }
 
     override fun onFields(values: Map<String, String>) {
+        val prevKey = apiKey()
         settings = values
+        for ((k, v) in values) {
+            host.storage.set(k, v)
+        }
+        val newKey = apiKey()
+        if (newKey != prevKey) {
+            host.storage.set(STORAGE_ACCOUNT_STATUS, null)
+        }
     }
 
     override fun accountState(): AccountState {
