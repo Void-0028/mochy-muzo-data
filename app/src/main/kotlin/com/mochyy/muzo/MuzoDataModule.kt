@@ -49,7 +49,7 @@ class MuzoDataModule : SourceModule, ModuleFields {
     override val info = ModuleInfo(
         id = ID,
         name = "Muzo Data",
-        version = "1.0.0",
+        version = "1.0.1",
         description = "True lossless FLAC & AAC streaming via data.kouzu.in with minimal credit usage",
         apiVersion = MODULE_API_VERSION,
         sourceUrl = "https://github.com/Void-0028/mochy-muzo-data",
