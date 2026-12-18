@@ -1,0 +1,25 @@
+{
+  "id": "com.mochyy.pack.muzo",
+  "name": "Muzo Data",
+  "version": "1.0.0",
+  "versionCode": 1,
+  "description": "True lossless FLAC & AAC streaming via Muzo Data (data.kouzu.in) with credit-saving caching and configurable quality priority.",
+  "author": "Void-0028",
+  "sourceUrl": "https://github.com/Void-0028/mochy-muzo-data",
+  "minAppVersion": "9.0.0",
+  "assetsDir": "assets",
+  "icon": "icon.png",
+  "providers": [
+    {
+      "id": "muzo_data",
+      "name": "Muzo Data",
+      "displayName": "Muzo Data",
+      "description": "True lossless FLAC & AAC streams from data.kouzu.in with minimal credit usage",
+      "capabilities": ["audio"],
+      "entryClass": "com.mochyy.muzo.MuzoDataModule",
+      "defaultPriority": 90,
+      "enabledByDefault": true,
+      "websiteUrl": "https://data.kouzu.in"
+    }
+  ]
+}
