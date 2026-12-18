@@ -1,0 +1,94 @@
+name: Build and Release Mochy Pack
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout mochypck compiler
+        uses: actions/checkout@v4
+        with:
+          repository: realidkroo/mochypck
+          path: .mochypck-tool
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build mochypck CLI
+        working-directory: .mochypck-tool
+        run: ./gradlew :compiler:installDist --console=plain
+
+      - name: Run unit tests
+        run: gradle test --console=plain
+
+      - name: Build release APK
+        run: gradle :app:assembleRelease --console=plain
+
+      - name: Compile and verify .mochypck
+        run: |
+          mkdir -p dist pack/assets
+          python3 - << 'EOF'
+          import struct, zlib
+          w, h = 256, 256
+          rows = []
+          for y in range(h):
+              row = bytearray([0])
+              for x in range(w):
+                  r = int(16 + 18 * (y / h))
+                  g = int(16 + 14 * (x / w))
+                  b = int(28 + 36 * ((x + y) / (w + h)))
+                  dy = abs(y - 128)
+                  for bx, bh in [(-48, 28), (-24, 56), (0, 76), (24, 56), (48, 28)]:
+                      if abs(x - (128 + bx)) <= 7 and dy <= bh:
+                          t = x / w
+                          r, g, b = int(80 + 140 * t), int(220 - 80 * t), 255
+                          break
+                  row.extend([r, g, b, 255])
+              rows.append(bytes(row))
+          def chunk(tag, data):
+              return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b"")
+          open("pack/assets/icon.png", "wb").write(png)
+          EOF
+          PACK_BIN=".mochypck-tool/compiler/build/install/mochypck/bin/mochypck"
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          "$PACK_BIN" compile --spec pack/pack.json --apk "$APK_PATH" --out dist/muzo-data.mochypck
+          "$PACK_BIN" inspect dist/muzo-data.mochypck
+          "$PACK_BIN" verify dist/muzo-data.mochypck
+
+      - name: Upload .mochypck artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: muzo-data-mochypck
+          path: dist/muzo-data.mochypck
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          name: Muzo Data ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          files: dist/muzo-data.mochypck
+          generate_release_notes: true
